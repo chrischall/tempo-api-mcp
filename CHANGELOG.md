@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.3.1](https://github.com/chrischall/tempo-api-mcp/compare/v3.3.0...v3.3.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils from 3.4.0 to 3.4.1 in the production-dependencies group ([#226](https://github.com/chrischall/tempo-api-mcp/issues/226)) ([d0e5e2f](https://github.com/chrischall/tempo-api-mcp/commit/d0e5e2f08c8c1e411c7cfb8de24d0ec8e0fd2a9a))
+* **deps:** bump cross-spawn from 7.0.6 to 7.1.2 in the security group across 1 directory ([#234](https://github.com/chrischall/tempo-api-mcp/issues/234)) ([5a1f878](https://github.com/chrischall/tempo-api-mcp/commit/5a1f8780212ad54b9409fe9cc72581d0dbc02a6c))
+* **deps:** bump the production-dependencies group with 2 updates ([#228](https://github.com/chrischall/tempo-api-mcp/issues/228)) ([2861c22](https://github.com/chrischall/tempo-api-mcp/commit/2861c22a74179caa4225b606dbefd33f7e6cf45e))
+
 ## [3.3.0](https://github.com/chrischall/tempo-api-mcp/compare/v3.2.7...v3.3.0) (2026-11-04)
 
 
