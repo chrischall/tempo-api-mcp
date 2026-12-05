@@ -1,12 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
-import type { McpServer } from '@modelcontextprotocol/server';
-import { register as registerWorklogs } from '../src/tools/worklogs.js';
-import { register as registerPlans } from '../src/tools/plans.js';
-import { register as registerTeams } from '../src/tools/teams.js';
-import { register as registerAccounts } from '../src/tools/accounts.js';
-import { register as registerProjects } from '../src/tools/projects.js';
-import { register as registerHealthcheck } from '../src/tools/health.js';
-import type { TempoClient } from '../src/client.js';
+import { beforeAll, describe, it, expect } from 'vitest';
+import { annotationProblems, type ListedTool } from '@chrischall/mcp-utils/test';
+import { servedTools } from './_served.js';
 
 /**
  * Every tool declares what it is, read off the REGISTERED config rather than
@@ -21,26 +15,10 @@ import type { TempoClient } from '../src/client.js';
  * state, and anything that reaches another person has no inverse.
  */
 
-interface Ann {
-  readOnlyHint?: unknown;
-  destructiveHint?: unknown;
-  openWorldHint?: unknown;
-}
-
-function registeredAnnotations(): Record<string, Ann | undefined> {
-  const seen: Record<string, Ann | undefined> = {};
-  const server = {
-    registerTool: (name: string, cfg: { annotations?: Ann }) => {
-      seen[name] = cfg.annotations;
-    },
-  } as unknown as McpServer;
-  const client = { request: vi.fn() } as unknown as TempoClient;
-  for (const register of [registerWorklogs, registerPlans, registerTeams, registerAccounts, registerProjects]) {
-    register(server, client);
-  }
-  registerHealthcheck(server, client, () => undefined);
-  return seen;
-}
+let tools: ListedTool[];
+beforeAll(async () => {
+  tools = await servedTools();
+});
 
 // Each has a later call here that undoes it: create ↔ delete, and an update
 // is undone by another update carrying the prior values (the merged update
@@ -81,42 +59,21 @@ const DESTRUCTIVE = [
 
 describe('tool annotations', () => {
   it('registers the full surface (guards against a registrar being dropped here)', () => {
-    expect(Object.keys(registeredAnnotations())).toHaveLength(48);
+    expect(tools.length).toBeGreaterThanOrEqual(48);
   });
 
-  it('sets an explicit boolean readOnlyHint on every tool', () => {
-    const missing = Object.entries(registeredAnnotations())
-      .filter(([, a]) => typeof a?.readOnlyHint !== 'boolean')
-      .map(([name]) => name);
-    expect(missing).toEqual([]);
-  });
-
-  it('sets an explicit boolean destructiveHint on every write', () => {
-    const undeclared = Object.entries(registeredAnnotations())
-      .filter(([, a]) => a?.readOnlyHint === false && typeof a?.destructiveHint !== 'boolean')
-      .map(([name]) => name);
-    expect(undeclared).toEqual([]);
-  });
-
-  it('never lets a read claim to be destructive', () => {
-    const contradictory = Object.entries(registeredAnnotations())
-      .filter(([, a]) => a?.readOnlyHint === true && a?.destructiveHint === true)
-      .map(([name]) => name);
-    expect(contradictory).toEqual([]);
+  it('meets the fleet annotation rules (explicit read-only/open-world, writes choose destructive, no destructive reads)', () => {
+    expect(annotationProblems(tools)).toEqual([]);
   });
 
   it('marks every tool open-world (each one calls api.tempo.io)', () => {
-    const local = Object.entries(registeredAnnotations())
-      .filter(([, a]) => a?.openWorldHint !== true)
-      .map(([name]) => name);
-    expect(local).toEqual([]);
+    expect(tools.filter((t) => t.annotations?.openWorldHint !== true).map((t) => t.name)).toEqual([]);
   });
 
   it('classifies each write by the inverse test', () => {
-    const ann = registeredAnnotations();
-    const writes = Object.entries(ann).filter(([, a]) => a?.readOnlyHint === false);
-    const additive = writes.filter(([, a]) => a?.destructiveHint === false).map(([n]) => n);
-    const destructive = writes.filter(([, a]) => a?.destructiveHint === true).map(([n]) => n);
+    const writes = tools.filter((t) => t.annotations?.readOnlyHint === false);
+    const additive = writes.filter((t) => t.annotations?.destructiveHint === false).map((t) => t.name);
+    const destructive = writes.filter((t) => t.annotations?.destructiveHint === true).map((t) => t.name);
     expect(additive.sort()).toEqual([...ADDITIVE].sort());
     expect(destructive.sort()).toEqual([...DESTRUCTIVE].sort());
   });

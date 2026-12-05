@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { textOf } from '@chrischall/mcp-utils/test';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { UNTRUSTED_DESCRIPTION_SUFFIX } from '@chrischall/mcp-utils';
 import { untrustedViewResponse } from '../src/view.js';
@@ -17,9 +18,7 @@ import type { TempoClient } from '../src/client.js';
 
 type ToolEntry = { name: string; config: Record<string, unknown>; cb: (args: Record<string, unknown>) => Promise<{ content: { text: string }[] }> };
 
-// Tool results are a union of content-block types; these helpers read the one text block.
-const textOf = (r: { content: unknown[] }) => (r.content[0] as { text: string }).text;
-const parse = (r: { content: unknown[] }) => JSON.parse(textOf(r));
+const parse = (r: unknown) => JSON.parse(textOf(r as Parameters<typeof textOf>[0]));
 
 function registerAll(returnValue: unknown): ToolEntry[] {
   const tools: ToolEntry[] = [];
@@ -56,7 +55,7 @@ describe('untrustedViewResponse', () => {
     const text = textOf(untrustedViewResponse(undefined, { results: [{ description: INJECTED }] }));
     expect(text.indexOf('"untrusted_content":true')).toBe(1);
     expect(text.indexOf('untrusted_content')).toBeLessThan(text.indexOf(INJECTED));
-    const body = parse({ content: [{ text }] });
+    const body = JSON.parse(text);
     expect(body.untrusted_content).toBe(true);
     expect(body.note).toMatch(/Tempo/);
     expect(body.results).toEqual([{ description: INJECTED }]);
