@@ -2,8 +2,7 @@
  * Context-group hints, published on each tool as `_meta.mint` (mcp-host's
  * `mintHintSchema`, context-groups spec 2026-11-03 D4). Inert data: a client
  * that does not read them sees an extra `_meta` key and nothing else. The
- * shape is fixed by the host's contract, so it is restated here rather than
- * imported — this server takes no dependency on mcp-host.
+ * contract's types and builder come from `@chrischall/mcp-utils/mint`.
  *
  * Every tool here is in the `work` group. Only ONE read answers a
  * what's-new/due/on question: the reviewer's queue of timesheets waiting for
@@ -12,22 +11,10 @@
  * names no "me" to narrow either to — so those are lookups. Nothing here can
  * LIST a person's subjects at start, so no hint names a `subject`.
  */
-export type MintIntent =
-  | 'whats-new' | 'whats-due' | 'whats-on' | 'lookup' | 'turn-on-off' | 'send' | 'change' | 'other';
-
-export interface MintHint {
-  domain: 'work';
-  intent: MintIntent;
-  canonical?: true;
-  subject?: string;
-  when?: { start: string; end: string };
-  aliases?: string[];
-}
+import { mintMeta } from '@chrischall/mcp-utils/mint';
 
 /** `_meta` for a Tempo tool. */
-export function workMeta(intent: MintIntent, extra: Omit<MintHint, 'domain' | 'intent'> = {}): { mint: MintHint } {
-  return { mint: { domain: 'work', intent, ...extra } };
-}
+export const workMeta = mintMeta('work');
 
 /** What people call logged time. Lowercase, ≤ 8, each ≤ 40 chars. */
 export const TIME_ALIASES = ['timesheet', 'hours', 'log time', 'time tracking', 'worklog'];

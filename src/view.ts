@@ -1,11 +1,10 @@
-import { z } from 'zod';
 import {
+  createViewKit,
   minifiedResult,
   resolveView,
   stripMediaUrls,
   UNTRUSTED_CONTENT_RULE,
   untrustedEnvelope,
-  viewParam,
   type View,
 } from '@chrischall/mcp-utils';
 
@@ -36,8 +35,21 @@ const NOTE =
   'No field projection: this server has no verified record of which Tempo fields matter, and inventing ' +
   'one would risk dropping a field a caller needs.';
 
+/**
+ * The plain kit every read uses, and the brief-capable kit of the one
+ * CANONICAL read (mcp-host's context groups ask it for one line per item).
+ * Only that tool offers `brief`, so no other schema advertises a rung it would
+ * alias away. Brief lines carry only Tempo's own fields (ids, dates, an enum,
+ * numbers), but the contract wraps them in the untrusted envelope regardless.
+ */
+const kit = createViewKit(TEMPO_VIEWS, { note: NOTE });
+export const briefKit = createViewKit(TEMPO_VIEWS, { note: NOTE, brief: true });
+
 /** The `view` parameter every read tool in this server takes. */
-export const viewArg = (): ReturnType<typeof viewParam> => viewParam(TEMPO_VIEWS, { note: NOTE });
+export const viewArg = () => kit.viewArg();
+
+/** The `view` parameter of the canonical read: {@link viewArg} plus `brief`. */
+export const briefViewArg = () => briefKit.viewArg();
 
 /**
  * Answer in the requested rung.
@@ -45,10 +57,13 @@ export const viewArg = (): ReturnType<typeof viewParam> => viewParam(TEMPO_VIEWS
  * Only ever called from a READ tool. A write's response is a receipt — an id,
  * a status — with nothing to strip and everything to keep.
  */
-export function viewResponse(view: string | undefined, data: unknown): ReturnType<typeof minifiedResult> {
-  return minifiedResult(project(view, data));
-}
+export const viewResponse = (view: string | undefined, data: unknown) => kit.viewResponse(view, data);
 
+/**
+ * The kit's compact rung, as a value rather than a result — `createViewKit`
+ * has no untrusted-envelope option yet, so {@link untrustedViewResponse}
+ * projects here and wraps the payload itself.
+ */
 function project(view: string | undefined, data: unknown): unknown {
   const rung: View = resolveView(view, TEMPO_VIEWS);
   return rung === 'compact' ? stripMediaUrls(data) : data;
@@ -67,55 +82,4 @@ const TEMPO_UNTRUSTED_NOTE =
  */
 export function untrustedViewResponse(view: string | undefined, data: unknown): ReturnType<typeof minifiedResult> {
   return minifiedResult(untrustedEnvelope(project(view, data), { note: TEMPO_UNTRUSTED_NOTE }));
-}
-
-/**
- * The rungs of a CANONICAL read (the one tool mcp-host's context groups ask
- * for a one-line-per-item answer): {@link TEMPO_VIEWS} plus `brief`. Only that
- * tool offers it, so no other schema advertises a rung it would alias away.
- */
-export const TEMPO_BRIEF_VIEWS = [...TEMPO_VIEWS, 'brief'] as const;
-
-/** The `view` parameter of a canonical read. */
-export const briefViewArg = () =>
-  z
-    .enum(TEMPO_BRIEF_VIEWS)
-    .optional()
-    .describe(
-      `Response shape. Default "compact". ${NOTE} "brief" returns one line per item — ` +
-        '"title — <ISO date | no date> — <status>", at most 120 characters — with "-- " note lines for an empty ' +
-        'result ("-- none") or a further page ("-- more").',
-    );
-
-/** Longest brief line, per the context-groups contract. */
-export const BRIEF_MAX = 120;
-
-/** The shortest a title is cut to before the status (then the date) gives way too. */
-const TITLE_FLOOR = 24;
-
-const cut = (s: string, n: number): string => (s.length > n ? `${s.slice(0, Math.max(n - 1, 0))}…` : s);
-
-/**
- * One brief line, `title — date — status`, cut to at most {@link BRIEF_MAX}
- * chars as a WHOLE, title first: the title shortens until the line fits, and
- * once it is at its floor the rest of the line is cut too, so an over-long
- * status or date can never push the line past the limit. Control characters
- * are flattened so one item is one line, and a title starting with `-- ` (the
- * note prefix) or `\` is escaped with one leading `\`, which the gateway
- * strips after its note check (the consolidated brief-view contract).
- */
-export function briefLine(title: string, date: string, status: string): string {
-  const flat = (s: string) => s.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
-  const tail = ` — ${flat(date)} — ${flat(status)}`;
-  const raw = flat(title);
-  const head = raw.startsWith('-- ') || raw.startsWith('\\') ? `\\${raw}` : raw;
-  if (head.length + tail.length <= BRIEF_MAX) return `${head}${tail}`;
-  const room = Math.max(BRIEF_MAX - tail.length, Math.min(head.length, TITLE_FLOOR));
-  return cut(`${cut(head, room)}${tail}`, BRIEF_MAX);
-}
-
-/** A brief answer: the lines (or `-- none`), then any notes. Bare text — callers put no third-party free text in a line. */
-export function briefResponse(lines: string[], notes: string[] = []): { content: [{ type: 'text'; text: string }] } {
-  const body = lines.length ? [...lines, ...notes] : ['-- none', ...notes];
-  return { content: [{ type: 'text', text: body.join('\n') }] };
 }
