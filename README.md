@@ -6,6 +6,10 @@
 
 Tempo API MCP server for Claude — developed and maintained by AI (Claude Code)
 
+## Brief view
+
+`tempo_get_timesheet_approvals_waiting` accepts `view: "brief"`, which answers one line per timesheet (`title — <YYYY-MM-DD | no date> — <status>`). Since the mcp-utils 3.13 adoption (after v3.3.0) those lines come back as a JSON array, `data: string[]`, inside the untrusted-content envelope (`{"untrusted_content": true, …, "data": [...]}`), with `-- ` note lines (`-- none` for an empty queue, `-- more` when Tempo reports a further page). Earlier versions returned the same lines as newline-joined plain text; callers that parsed that text should read `data` instead. The line content itself is unchanged.
+
 ## Confirmations
 
 Every write (create/update/delete, and the timesheet submit/approve/reject/reopen/recall actions) asks the user to confirm before it changes anything: a confirmation prompt where the client supports one; otherwise the first call returns a preview of exactly what would be sent plus a `confirmToken`, and only a repeat call with that token proceeds.
