@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "tempo-api": {
-      "command": "node",
-      "args": ["dist/index.js"],
+      "command": "npx",
+      "args": ["-y", "tempo-api-mcp"],
       "env": {
         "TEMPO_API_TOKEN": "${TEMPO_API_TOKEN}"
       }
