@@ -3,12 +3,12 @@
  * `toInput` half of `prepareMergedUpdate` (@chrischall/mcp-utils), which owns
  * the read-modify-write itself (Tempo v4 PUTs replace the whole resource).
  */
+import { asRecord, type JsonRecord } from '@chrischall/mcp-utils';
 
-type Obj = Record<string, unknown>;
+type Obj = JsonRecord;
 
-export function asObj(v: unknown): Obj {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {};
-}
+/** A record, or `{}` for anything else — mcp-utils' `asRecord` with an empty fallback. */
+export const asObj = (v: unknown): Obj => asRecord(v) ?? {};
 
 /**
  * Keep only the entries whose value is not undefined/null — so a field Tempo

@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { buildOptionalBody, CONFIRM_FLOW_SENTENCE, confirmTokenParam, confirmWrite, IsoDate, minifiedResult, UNTRUSTED_DESCRIPTION_SUFFIX } from '@chrischall/mcp-utils';
-import { briefLine, briefResponse, briefViewArg, untrustedViewResponse, viewArg, viewResponse } from '../view.js';
+import { asString, briefDate, briefLine, buildOptionalBody, CONFIRM_FLOW_SENTENCE, confirmTokenParam, confirmWrite, IsoDate, minifiedResult, UNTRUSTED_DESCRIPTION_SUFFIX } from '@chrischall/mcp-utils';
+import { briefKit, briefViewArg, untrustedViewResponse, viewArg, viewResponse } from '../view.js';
+import { asObj } from './_input.js';
 import { APPROVAL_ALIASES, CHANGE, LOOKUP, workMeta } from './hints.js';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { TempoClient } from '../client.js';
@@ -56,38 +57,34 @@ const TIMESHEET_ACTIONS = [
   },
 ] as const;
 
-const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v : undefined);
-const obj = (v: unknown): Record<string, unknown> =>
-  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 const hours = (s: unknown): string | undefined => (typeof s === 'number' ? `${+(s / 3600).toFixed(2)}h` : undefined);
 
 /**
  * The brief line of one waiting timesheet: who and which period, the period's
  * end as the date it is due by, and the review status with hours logged.
  * The reviewer's free-text `status.comment` is deliberately left out, so the
- * lines carry only Tempo's own fields (ids, dates, an enum, numbers) and need
- * no untrusted-data envelope; the other rungs keep the comment, enveloped.
+ * lines carry only Tempo's own fields (ids, dates, an enum, numbers); the
+ * other rungs keep the comment. Every rung, brief included, is enveloped.
  */
 export function approvalBriefLine(item: unknown): string {
-  const a = obj(item);
-  const period = obj(a.period);
-  const from = str(period.from);
-  const to = str(period.to);
-  const who = str(obj(a.user).accountId) ?? 'unknown user';
+  const a = asObj(item);
+  const period = asObj(a.period);
+  const from = asString(period.from);
+  const to = asString(period.to);
+  const who = asString(asObj(a.user).accountId) ?? 'unknown user';
   const title = `Timesheet ${who}${from && to ? `, ${from} to ${to}` : ''}`;
-  const key = str(obj(a.status).key);
+  const key = asString(asObj(a.status).key);
   const label = key ? key.toLowerCase().replace(/_/g, ' ') : 'unknown status';
   const spent = hours(a.timeSpentSeconds);
   const required = hours(a.requiredSeconds);
   const status = spent && required ? `${label}, ${spent} of ${required} logged` : label;
-  return briefLine(title, to ?? 'no date', status);
+  return briefLine({ title, date: briefDate(to), status });
 }
 
 function approvalsBrief(data: unknown) {
-  const d = obj(data);
+  const d = asObj(data);
   const results = Array.isArray(d.results) ? d.results : [];
-  const notes = obj(d.metadata).next !== undefined ? ['-- more'] : [];
-  return briefResponse(results.map(approvalBriefLine), notes);
+  return briefKit.briefResult(results.map(approvalBriefLine), { more: asObj(d.metadata).next !== undefined });
 }
 
 export function register(server: McpServer, client: TempoClient): void {
@@ -146,7 +143,7 @@ export function register(server: McpServer, client: TempoClient): void {
     _meta: workMeta('whats-due', { canonical: true, aliases: APPROVAL_ALIASES }),
   }, async ({ view }) => {
     const data = await client.request('GET', '/4/timesheet-approvals/waiting');
-    if (view === 'brief') return approvalsBrief(data);
+    if (briefKit.isBrief(view)) return approvalsBrief(data);
     return untrustedViewResponse(view, data);
   });
 

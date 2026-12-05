@@ -1,5 +1,13 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createTestHarness, parseToolResult, type TestHarness, type TestHarnessOptions } from '@chrischall/mcp-utils/test';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import {
+  CONFIRM_ENV_KEYS,
+  createTestHarness,
+  ELICIT_DECLINE,
+  parseToolResult,
+  restoreEnvAfterEach,
+  type TestHarness,
+  type TestHarnessOptions,
+} from '@chrischall/mcp-utils/test';
 import { register as registerWorklogs } from '../../src/tools/worklogs.js';
 import { register as registerAccounts } from '../../src/tools/accounts.js';
 import { register as registerTeams } from '../../src/tools/teams.js';
@@ -14,17 +22,9 @@ import { CONFIRM_FLOW_SENTENCE, MERGED_UPDATE_NOTE } from '@chrischall/mcp-utils
 // two-phase token flow: phase 1 returns a preview + confirmToken and writes
 // nothing; phase 2 with that token performs the write exactly once.
 
-const ENV_KEYS = ['MCP_CONFIRM_MODE', 'MCP_CONFIRM_TTL_SECONDS', 'MCP_CONFIRM_SECRET'] as const;
-let savedEnv: Record<string, string | undefined>;
+restoreEnvAfterEach(CONFIRM_ENV_KEYS);
 beforeEach(() => {
-  savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-  for (const k of ENV_KEYS) delete process.env[k];
-});
-afterEach(() => {
-  for (const k of ENV_KEYS) {
-    if (savedEnv[k] === undefined) delete process.env[k];
-    else process.env[k] = savedEnv[k];
-  }
+  for (const k of CONFIRM_ENV_KEYS) delete process.env[k];
 });
 
 const WORKLOG = {
@@ -334,7 +334,7 @@ describe('confirm-token gate — repo-wide behaviour', () => {
 
   it('a client that can be prompted and declines gets no write', async () => {
     const client = makeClient();
-    const h = await harnessFor(client, { elicitation: async () => ({ action: 'decline' as const }) });
+    const h = await harnessFor(client, ELICIT_DECLINE);
     try {
       const result = await h.callTool('tempo_delete_plan', { id: 5 });
       expect(parseToolResult<{ cancelled: boolean }>(result).cancelled).toBe(true);

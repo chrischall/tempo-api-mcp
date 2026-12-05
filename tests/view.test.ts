@@ -1,12 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
+import { textOf } from '@chrischall/mcp-utils/test';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { viewResponse, TEMPO_VIEWS } from '../src/view.js';
 import { register as registerPlans } from '../src/tools/plans.js';
 import type { TempoClient } from '../src/client.js';
 
-// Tool results are a union of content-block types; these helpers read the one text block.
-const textOf = (r: { content: unknown[] }) => (r.content[0] as { text: string }).text;
-const parse = (r: { content: unknown[] }) => JSON.parse(textOf(r));
+const parse = (r: unknown) => JSON.parse(textOf(r as Parameters<typeof textOf>[0]));
 
 describe('the rungs', () => {
   it('offers compact and full, and not raw — full already IS the upstream payload', () => {
@@ -124,29 +123,5 @@ describe('`view` never reaches the Tempo API', () => {
 
     const compact = await getPlans.cb({ from: '2024-01-01', to: '2024-01-31' });
     expect(parse(compact as { content: { text: string }[] })).toEqual({ id: 1 });
-  });
-});
-
-describe('briefLine (the consolidated brief-view contract)', () => {
-  it('cuts the line as a WHOLE: an over-long status gives way too, title first, never only the title', async () => {
-    const { briefLine } = await import('../src/view.js');
-    const line = briefLine('Timesheet acc-1, 2026-10-26 to 2026-11-01', '2026-11-01', 's'.repeat(300));
-    expect(line.length).toBeLessThanOrEqual(120);
-    expect(line.startsWith('Timesheet acc-1')).toBe(true);
-    expect(line).toContain(' — 2026-11-01 — sss');
-  });
-
-  it('cuts the line as a WHOLE when the date itself is over-long', async () => {
-    const { briefLine } = await import('../src/view.js');
-    const line = briefLine('Timesheet acc-1', 'd'.repeat(300), 'in review');
-    expect(line.length).toBeLessThanOrEqual(120);
-    expect(line.startsWith('Timesheet acc-1')).toBe(true);
-  });
-
-  it('escapes a title starting with "-- " or "\\" with one leading backslash, never stripping it', async () => {
-    const { briefLine } = await import('../src/view.js');
-    expect(briefLine('-- none', 'no date', 'open')).toBe('\\-- none — no date — open');
-    expect(briefLine('\\x', 'no date', 'open')).toBe('\\\\x — no date — open');
-    expect(briefLine('plain', 'no date', 'open')).toBe('plain — no date — open');
   });
 });
