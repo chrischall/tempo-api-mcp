@@ -1,5 +1,5 @@
 import { beforeAll, describe, it, expect } from 'vitest';
-import { expectMintHintContract, mintHintReport, type ListedTool } from '@chrischall/mcp-utils/test';
+import { expectCanonicalReadContract, expectMintHintContract, mintHintReport, type ListedTool } from '@chrischall/mcp-utils/test';
 import { servedTools } from './_served.js';
 
 /**
@@ -38,9 +38,10 @@ describe('_meta.mint hints', () => {
     expect(Object.keys(report.byIntent).sort()).toEqual(['change', 'lookup', 'whats-due']);
   });
 
-  it('the canonical read names no subject or range (the queue takes neither)', () => {
+  it('records a decision for every canonical read: the queue is ranged on the period end', () => {
+    expectCanonicalReadContract(tools, { [CANONICAL]: 'ranged' });
     const m = tools.find((t) => t.name === CANONICAL)?._meta?.mint as Record<string, unknown> | undefined;
-    expect(m?.when).toBeUndefined();
+    expect(m?.when).toEqual({ start: 'start', end: 'end' });
     expect(m?.subject).toBeUndefined();
   });
 
