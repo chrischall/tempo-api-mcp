@@ -106,7 +106,7 @@ Bearer token auth — attached to every request as `Authorization: Bearer <token
 | `tempo_get_projects(view?)` | List Tempo Financial Manager projects |
 | `tempo_get_project(id, view?)` | Get a project by id |
 | `tempo_get_timesheet_approval_status(accountId, from, to?, view?)` | Get timesheet approval status for a user |
-| `tempo_get_timesheet_approvals_waiting(view?)` | List timesheets waiting for approval |
+| `tempo_get_timesheet_approvals_waiting(start?, end?, view?)` | List timesheets waiting for approval, optionally only those whose period ends in a date range |
 | `tempo_get_timesheet_approvals_by_team(teamId, from, to?, view?)` | Get every team member's approval for a period |
 | `tempo_get_timesheet_reviewers(accountId, view?)` | List who can review a user's timesheet |
 | `tempo_search_timesheet_approval_logs(..., view?)` | Search approval audit logs |
@@ -184,8 +184,8 @@ Tempo is a member of the **work** group (mcp-host context groups): 47 of 48 tool
 <!-- /fleet:context-groups -->
 
 The canonical read, `tempo_get_timesheet_approvals_waiting`, is the reviewer's
-queue of timesheets waiting for approval. It takes no date range and no
-subject: Tempo exposes no list of a person's subjects this server could
+queue of timesheets waiting for approval. It takes an optional date
+range and no subject: Tempo exposes no list of a person's subjects this server could
 publish at start, so none is offered.
 
 - `view: "brief"` answers one line per timesheet,
@@ -194,6 +194,12 @@ publish at start, so none is offered.
   with `-- none` for an empty queue and a trailing `-- more` when Tempo reports
   a further page. The reviewer's comment is left out of the brief lines; the
   other rungs keep it.
+- `start` and `end` (`YYYY-MM-DD`, both inclusive, each optional) keep the
+  timesheets whose period **ends** in the range, on every rung. A timesheet
+  from an older period still needs a decision, so `-- 2 still waiting from
+  periods ending before <start>, not shown` counts those, and a second note
+  counts any with no period end date; `compact`/`full` carry the same counts in
+  `range`. For "what is outstanding", omit `start` or both dates.
 - Worklogs are a record rather than news, and plans are organisation-wide
   allocations keyed by issue ids, so both stay lookups.
 - **A compound ask** looks like "any timesheets waiting for me to approve,

@@ -181,7 +181,7 @@
     },
     {
       "name": "tempo_get_timesheet_approvals_waiting",
-      "description": "List timesheets currently waiting for approval"
+      "description": "List timesheets currently waiting for approval, optionally only those whose period ends in a date range"
     },
     {
       "name": "tempo_get_timesheet_approvals_by_team",

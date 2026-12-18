@@ -6,10 +6,11 @@
  *
  * Every tool here is in the `work` group. Only ONE read answers a
  * what's-new/due/on question: the reviewer's queue of timesheets waiting for
- * approval (`whats-due`). Worklogs are a record rather than news, plans are
- * organisation-wide allocations keyed by opaque issue ids, and the API token
- * names no "me" to narrow either to — so those are lookups. Nothing here can
- * LIST a person's subjects at start, so no hint names a `subject`.
+ * approval (`whats-due`), ranged on the day each period ends. Worklogs are a
+ * record rather than news, plans are organisation-wide allocations keyed by
+ * opaque issue ids, and the API token names no "me" to narrow either to — so
+ * those are lookups. Nothing here can LIST a person's subjects at start, so no
+ * hint names a `subject`.
  */
 import { mintMeta } from '@chrischall/mcp-utils/mint';
 

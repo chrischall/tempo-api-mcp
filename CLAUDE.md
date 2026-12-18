@@ -32,7 +32,7 @@ src/
     plans.ts        # plans CRUD (resource allocations)
     teams.ts        # teams CRUD + team-memberships list/search
     accounts.ts     # accounts CRUD + search + categories
-    hints.ts        # `_meta.mint` context-group hints via `mintMeta('work')` (mcp-utils/mint; one canonical read — approvals waiting, whats-due, `view: brief`); pinned by tests/hints.test.ts
+    hints.ts        # `_meta.mint` context-group hints via `mintMeta('work')` (mcp-utils/mint; one canonical read — approvals waiting, whats-due, `view: brief`, `start`/`end` on the period's end); pinned by tests/hints.test.ts
     projects.ts     # projects, timesheet approvals (read + submit/approve/reject/reopen/recall), logs, periods, user-schedule, global config, work attributes, roles
 ```
 
@@ -52,7 +52,7 @@ Loaded from `.env` at the repo root via `loadDotenvSafely` (mcp-utils; silent if
 
 ## Testing
 
-Tests live in `tests/` — `client.test.ts`, one file per tool module under `tests/tools/`, and `version-sync.test.ts`. Run with `npm test`. No real API calls — `client.test.ts` stubs global `fetch` (`vi.stubGlobal`); the tool tests mock `TempoClient.request`. `tests/version-sync.test.ts` uses the shared `versionSyncTest` helper from `@chrischall/mcp-utils/test` to assert every `// x-release-please-version` marker in `src/` matches `package.json` (guards against release-please skipping a marker). The contract tests come from the `@chrischall/mcp-utils/test` kit: `server-boot.test.ts` (`defineServerBootSuite`), `tool-annotations.test.ts` (`annotationProblems` + this repo's inverse-test table), `hints.test.ts` (`expectMintHintContract` + the intent table), `packaging.test.ts` (`checkPackaging` / `checkManifestRoster` / `checkReleaseFiles`); `tests/_served.ts` lists the registered tools in-process. `brief.test.ts` pins the approval queue's brief lines. `vitest.config.ts` is `defineFleetConfig` with v8 coverage reports but **no** thresholds.
+Tests live in `tests/` — `client.test.ts`, one file per tool module under `tests/tools/`, and `version-sync.test.ts`. Run with `npm test`. No real API calls — `client.test.ts` stubs global `fetch` (`vi.stubGlobal`); the tool tests mock `TempoClient.request`. `tests/version-sync.test.ts` uses the shared `versionSyncTest` helper from `@chrischall/mcp-utils/test` to assert every `// x-release-please-version` marker in `src/` matches `package.json` (guards against release-please skipping a marker). The contract tests come from the `@chrischall/mcp-utils/test` kit: `server-boot.test.ts` (`defineServerBootSuite`), `tool-annotations.test.ts` (`annotationProblems` + this repo's inverse-test table), `hints.test.ts` (`expectMintHintContract` + the intent table, and `expectCanonicalReadContract` with the canonical read's ranged/standing decision), `packaging.test.ts` (`checkPackaging` / `checkManifestRoster` / `checkReleaseFiles`); `tests/_served.ts` lists the registered tools in-process. `brief.test.ts` pins the approval queue's brief lines. `vitest.config.ts` is `defineFleetConfig` with v8 coverage reports but **no** thresholds.
 
 ## Plugin / Marketplace
 

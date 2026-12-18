@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { asString, briefDate, briefLine, buildOptionalBody, CONFIRM_FLOW_SENTENCE, confirmTokenParam, confirmWrite, IsoDate, minifiedResult, UNTRUSTED_DESCRIPTION_SUFFIX } from '@chrischall/mcp-utils';
+import { asString, briefDate, briefLine, briefWindowParams, buildOptionalBody, CONFIRM_FLOW_SENTENCE, confirmTokenParam, confirmWrite, inBriefWindow, IsoDate, minifiedResult, NO_DATE, UNTRUSTED_DESCRIPTION_SUFFIX } from '@chrischall/mcp-utils';
 import { briefKit, briefViewArg, untrustedViewResponse, viewArg, viewResponse } from '../view.js';
 import { asObj } from './_input.js';
 import { APPROVAL_ALIASES, CHANGE, LOOKUP, workMeta } from './hints.js';
@@ -78,13 +78,54 @@ export function approvalBriefLine(item: unknown): string {
   const spent = hours(a.timeSpentSeconds);
   const required = hours(a.requiredSeconds);
   const status = spent && required ? `${label}, ${spent} of ${required} logged` : label;
-  return briefLine({ title, date: briefDate(to), status });
+  return briefLine({ title, date: approvalDate(item), status });
 }
 
-function approvalsBrief(data: unknown) {
-  const d = asObj(data);
-  const results = Array.isArray(d.results) ? d.results : [];
-  return briefKit.briefResult(results.map(approvalBriefLine), { more: asObj(d.metadata).next !== undefined });
+/** The day a waiting timesheet is due by: its period's end. The brief line prints it and the range filters on it. */
+const approvalDate = (item: unknown): string => briefDate(asObj(asObj(item).period).to);
+
+interface DateRange {
+  start?: string | undefined;
+  end?: string | undefined;
+}
+
+/**
+ * The waiting timesheets whose period ends inside the range, plus what the
+ * range leaves out that a reviewer still has to act on: older periods (an
+ * approval does not stop being due when its period passes) and timesheets
+ * with no readable period end. `GET /4/timesheet-approvals/waiting` takes no
+ * parameters and returns the whole queue, so the filter runs here.
+ */
+function approvalsInRange(data: unknown, { start, end }: DateRange) {
+  const results = asObj(data).results;
+  const all: unknown[] = Array.isArray(results) ? results : [];
+  const inRange = all.filter((item) => inBriefWindow(approvalDate(item), start, end));
+  const ranged = start !== undefined || end !== undefined;
+  const undated = ranged ? all.filter((item) => approvalDate(item) === NO_DATE).length : 0;
+  const endedBeforeStart = all.filter((item) => {
+    const day = approvalDate(item);
+    return start !== undefined && day !== NO_DATE && day < start;
+  }).length;
+  return { all, inRange, undated, endedBeforeStart };
+}
+
+function approvalsBrief(data: unknown, range: DateRange) {
+  const { inRange, undated, endedBeforeStart } = approvalsInRange(data, range);
+  const header: string[] = [];
+  if (endedBeforeStart > 0) header.push(`${endedBeforeStart} still waiting from periods ending before ${range.start}, not shown`);
+  if (undated > 0) header.push(`${undated} waiting with no period end date, not shown`);
+  return briefKit.briefResult(inRange.map(approvalBriefLine), { header, more: asObj(asObj(data).metadata).next !== undefined });
+}
+
+/** Tempo's payload with `results` narrowed to the range and a `range` count beside it; untouched when no date was given. */
+function approvalsFiltered(data: unknown, range: DateRange): unknown {
+  if (range.start === undefined && range.end === undefined) return data;
+  const { all, inRange, undated, endedBeforeStart } = approvalsInRange(data, range);
+  return {
+    ...asObj(data),
+    results: inRange,
+    range: { start: range.start, end: range.end, shown: inRange.length, returnedByTempo: all.length, endedBeforeStart, undated },
+  };
 }
 
 export function register(server: McpServer, client: TempoClient): void {
@@ -135,16 +176,17 @@ export function register(server: McpServer, client: TempoClient): void {
 
   server.registerTool(
     'tempo_get_timesheet_approvals_waiting', {
-    description: `Retrieve all timesheets that are currently waiting for approval — the reviewer's queue: timesheets from the past 12 months where the current user is a reviewer. ${UNTRUSTED_DESCRIPTION_SUFFIX}`,
+    description: `Retrieve all timesheets that are currently waiting for approval — the reviewer's queue: timesheets from the past 12 months where the current user is a reviewer. Optional start/end keep only timesheets whose period ends in that range; older ones still waiting are counted, not listed, so omit start (or both) for everything outstanding. ${UNTRUSTED_DESCRIPTION_SUFFIX}`,
     inputSchema: z.object({
+      ...briefWindowParams(),
       view: briefViewArg(),
     }),
     annotations: { readOnlyHint: true, openWorldHint: true },
-    _meta: workMeta('whats-due', { canonical: true, aliases: APPROVAL_ALIASES }),
-  }, async ({ view }) => {
+    _meta: workMeta('whats-due', { canonical: true, when: { start: 'start', end: 'end' }, aliases: APPROVAL_ALIASES }),
+  }, async ({ start, end, view }) => {
     const data = await client.request('GET', '/4/timesheet-approvals/waiting');
-    if (briefKit.isBrief(view)) return approvalsBrief(data);
-    return untrustedViewResponse(view, data);
+    if (briefKit.isBrief(view)) return approvalsBrief(data, { start, end });
+    return untrustedViewResponse(view, approvalsFiltered(data, { start, end }));
   });
 
   server.registerTool(
