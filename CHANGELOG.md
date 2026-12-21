@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.1](https://github.com/chrischall/tempo-api-mcp/compare/v3.4.0...v3.4.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **deps:** bump @modelcontextprotocol/server from 2.5.0 to 2.6.0 in the production-dependencies group ([#242](https://github.com/chrischall/tempo-api-mcp/issues/242)) ([a8b8eed](https://github.com/chrischall/tempo-api-mcp/commit/a8b8eed2da254e00a14ea4adb3d19db826a0acb3))
+
 ## [3.4.0](https://github.com/chrischall/tempo-api-mcp/compare/v3.3.0...v3.4.0) (2026-12-18)
 
 
