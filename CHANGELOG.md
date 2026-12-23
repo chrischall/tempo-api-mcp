@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.2](https://github.com/chrischall/tempo-api-mcp/compare/v3.4.1...v3.4.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#245](https://github.com/chrischall/tempo-api-mcp/issues/245)) ([2754c3c](https://github.com/chrischall/tempo-api-mcp/commit/2754c3c2b096ec28245b2c13b4443513f9ef3acf))
+
 ## [3.4.1](https://github.com/chrischall/tempo-api-mcp/compare/v3.4.0...v3.4.1) (2026-12-20)
 
 
